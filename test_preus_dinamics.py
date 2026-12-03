@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from preus_dinamics import Demand, Settings, Week, analyse, evaluate_week
+from preus_dinamics import Demand, Settings, Week, analyse, evaluate_week, rolling_validation
 
 
 START = date(2026, 1, 5)
@@ -22,6 +22,29 @@ def example(validation_units=77):
 
 
 class PricingTests(unittest.TestCase):
+    def test_best_fixed_uses_same_weeks_as_median_comparison(self):
+        rows = example()
+        caps = {START + timedelta(weeks=i): cap for i, cap in enumerate([8, 3, 5, 12], 4)}
+        comparison = analyse(rows, Settings(4, 1, 4), caps)["best_fixed_comparison"]
+        self.assertEqual(comparison["price"], 8)
+        self.assertEqual(comparison["comparable_weeks"], 2)
+        self.assertEqual(comparison["excluded_weeks"], 2)
+        self.assertEqual(comparison["dynamic_expected_revenue"], 980)
+        self.assertEqual(comparison["fixed_expected_revenue"], 960)
+        self.assertEqual(comparison["median_expected_revenue"], 840)
+        replay = analyse(example(700), Settings(4, 1, 4), caps)
+        self.assertEqual(replay["best_fixed_comparison"], comparison)
+
+    def test_rolling_validation_never_trains_on_future_observations(self):
+        rows = example() + [Week(START + timedelta(weeks=i), 8, 60) for i in range(5, 8)]
+        results = rolling_validation(rows, Settings(4, 2, 4))
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["train_end"], rows[3].week.isoformat())
+        self.assertEqual(results[0]["validation_start"], rows[4].week.isoformat())
+        self.assertEqual(results[0]["validation_end"], rows[5].week.isoformat())
+        self.assertEqual(results[0]["unconstrained_price"], 10)
+        self.assertEqual(results[1]["train_weeks"], 6)
+
     def test_fit_and_policy_comparison(self):
         scenarios = {
             START + timedelta(weeks=i): cap

@@ -22,6 +22,30 @@ UCI no recull els preus dels competidors. Per al model de mig curs, farem servir
 
 La revisió de literatura i l'anàlisi teòrica han de justificar la funció de demanda i explicar què passa quan varia la sensibilitat al preu o el límit que imposa el competidor. La guia també demana una presentació de mig curs.
 
+## Anàlisi principal i validació ampliada
+
+La mostra principal és el Regne Unit. Per reproduir-la des de l'Excel i examinar el producte `22342`:
+
+```powershell
+python -m pip install -r requirements.txt
+python pipeline_dades.py
+python preus_dinamics.py --weekly data_neta_uk/taula_setmanal.csv --product 22342 --min-train-weeks 20 --min-distinct-prices 3 --validation-weeks 6 --competitor-price 2 --simulated-competitor --rolling-validation
+```
+
+El pipeline escriu a `data_neta_uk`. Amb `--country all` escriu una mostra de tots els mercats a `data_neta_all`. Per a un altre país cal indicar també `--output carpeta`. La carpeta `data_neta` i el notebook mantenen l'anàlisi anterior de tots els mercats. El lector directe `--uci` aplica un filtratge diferent del pipeline, descrit més avall, i els seus resultats no són equivalents als de la taula preparada.
+
+L'opció `--rolling-validation` ajusta successivament amb totes les observacions anteriors a cada bloc de validació de la mida indicada. Informa de les dates, els preus, l'error davant la mediana i l'òptim de cada tall. Un bloc final incomplet queda fora. La selecció del `22342` és exploratòria, feta amb tota la base. El pipeline també elimina compres si hi troba cancel·lacions posteriors, de manera que la neteja pot incorporar informació posterior a cada tall. Per a una validació estricta caldria reconstruir la neteja i seleccionar els productes amb les dades disponibles en cada tall.
+
+El camp `best_fixed_comparison` compara les tres polítiques en les mateixes setmanes viables per a la mediana i el preu dinàmic. El millor preu fix es calcula amb el model entrenat i el límit més baix de les setmanes comparables. Suposa coneguts els límits i les setmanes comparables de l'escenari. Les vendes de validació no intervenen en aquesta selecció. Els ingressos són estimacions del model per a preus alternatius.
+
+Amb la mostra UK i els paràmetres anteriors hi ha dos blocs de validació per al `22342`. Els errors del model són 14,98 i 7,83 unitats, davant 12,83 i 8,50 de la mediana. En el darrer bloc el model millora lleugerament la referència, mentre que en el primer l'error és més alt.
+
+### Referències per al model
+
+- [Online Retail, UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/352/online%2Bretail) descriu la font transaccional i el període de les dades.
+- [Fisher, Gallino i Li, Competition-Based Dynamic Pricing in Online Retailing](https://www.tuck.dartmouth.edu/uploads/content/gallino_retail_pricing.pdf) estudia preus de competidors i explica el problema d'estimar sensibilitat al preu amb dades observacionals. Els preus poden estar correlacionats amb canvis de demanda no observats.
+- [Cao, Zhao i Wu, Dynamic pricing with Bayesian demand learning and reference price effect](https://doi.org/10.1016/j.ejor.2019.06.033) estudia com l'aprenentatge de la demanda, l'inventari i el preu de referència poden influir en les decisions de preu. El model d'aquest repositori utilitza una corba fixa per fer l'anàlisi inicial.
+
 ## Execució del model de comerç
 
 L'entrada del Projecte 9 és `preus_dinamics.py`. Cal Python 3.10 o posterior. El lector d'UCI requereix `openpyxl`, que s'instal·la amb la primera comanda.

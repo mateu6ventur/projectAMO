@@ -118,7 +118,44 @@ def analyse(history, settings, competitor):
         "dynamic_expected_revenue": sum(row["expected_revenue"] for row in comparable) if comparable else None,
         "fixed_expected_revenue": sum(row["fixed_expected_revenue"] for row in comparable) if comparable else None,
     }
+    feasible = comparable
+    best_fixed = None
+    if model is not None and feasible:
+        cap = min(row["competitor_price"] for row in feasible)
+        _, price, _ = model.recommend(cap)
+        best_fixed = {
+            "selection": "oracle_known_scenario_caps",
+            "price": price,
+            "comparable_weeks": len(feasible),
+            "excluded_weeks": len(weekly) - len(feasible),
+            "dynamic_expected_revenue": sum(row["expected_revenue"] for row in feasible),
+            "fixed_expected_revenue": len(feasible) * price * model.predict(price),
+            "median_expected_revenue": sum(row["fixed_expected_revenue"] for row in feasible),
+        }
+    result["best_fixed_comparison"] = best_fixed
     return result
+
+
+def rolling_validation(history, settings):
+    history = sorted(history, key=lambda row: row.week)
+    results = []
+    for end in range(settings.min_train_weeks + settings.validation_weeks,
+                     len(history) + 1, settings.validation_weeks):
+        sample = history[:end]
+        validation = sample[-settings.validation_weeks:]
+        result = analyse(sample, settings, {})
+        model = Demand(**result["model"]) if result["model"] else None
+        results.append({
+            "train_end": sample[-settings.validation_weeks - 1].week.isoformat(),
+            "validation_start": validation[0].week.isoformat(),
+            "validation_end": validation[-1].week.isoformat(),
+            "train_weeks": result["train_weeks"],
+            "distinct_train_prices": result["distinct_train_prices"],
+            "status": result["status"],
+            "validation": result["validation"],
+            "unconstrained_price": model.recommend(model.max_price)[1] if model else None,
+        })
+    return results
 
 
 def evaluate_week(week, cap, status, model, fixed_price):
@@ -276,6 +313,7 @@ def main():
     caps.add_argument("--competitor-price", type=float)
     caps.add_argument("--competitor-table", type=Path, help="preus setmanals en CSV")
     parser.add_argument("--simulated-competitor", action="store_true", help="marca els preus aportats com a simulats")
+    parser.add_argument("--rolling-validation", action="store_true", help="afegeix validació en diversos talls cronològics")
     args = parser.parse_args()
     if args.country and not args.uci:
         parser.error("--country requereix --uci")
@@ -313,6 +351,8 @@ def main():
         for code in sorted(selected or history.keys()):
             scenarios = table.get(code, {}) if table is not None else competitor
             result = analyse(history.get(code, []), overrides.get(code, defaults), scenarios)
+            if args.rolling_validation:
+                result["rolling_validation"] = rolling_validation(history.get(code, []), overrides.get(code, defaults))
             if args.uci:
                 result["excluded_multi_price_weeks"] = excluded.get(code, 0)
             products[code] = result

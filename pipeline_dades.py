@@ -1,19 +1,32 @@
+import argparse
 import pandas as pd
 from pathlib import Path
 
 FITXER = "Online Retail.xlsx"
-SORTIDA = Path("data_neta")
+parser = argparse.ArgumentParser(description="Prepara les vendes setmanals d'Online Retail.")
+parser.add_argument("--country", default="United Kingdom", help="mercat; usa 'all' per incloure tots els països")
+parser.add_argument("--output", type=Path, help="carpeta de sortida")
+args = parser.parse_args()
+if args.output is None and args.country not in ("United Kingdom", "all"):
+    parser.error("indica --output per a aquest mercat")
+SORTIDA = args.output or Path("data_neta_all" if args.country == "all" else "data_neta_uk")
 SORTIDA.mkdir(exist_ok=True)
 
 df = pd.read_excel(FITXER, dtype={"InvoiceNo": str, "StockCode": str})
 df["StockCode"] = df.StockCode.str.upper()
 passos = [("Fitxer original", len(df))]
 
+if args.country != "all":
+    df = df[df.Country == args.country]
+    if df.empty:
+        parser.error(f"no hi ha transaccions per al mercat {args.country!r}")
+    passos.append((f"Mercat: {args.country}", len(df)))
+
 df = df.drop_duplicates()
 passos.append(("Sense duplicats exactes", len(df)))
 
 # compres anul·lades després: mateix client, producte, preu i quantitat
-claus = ["CustomerID", "StockCode", "UnitPrice", "Quantity"]
+claus = ["Country", "CustomerID", "StockCode", "UnitPrice", "Quantity"]
 es_c = df.InvoiceNo.str.startswith("C")
 compres = df[~es_c & df.CustomerID.notna() & (df.Quantity > 0)].reset_index().sort_values("InvoiceDate")
 anul = df[es_c & df.CustomerID.notna()].assign(Quantity=lambda x: -x.Quantity).sort_values("InvoiceDate")
@@ -69,4 +82,5 @@ print(neteja.to_string(index=False))
 print("Setmanes-producte:", len(w), "| amb un únic preu:", len(unic), "| excloses:", len(w) - len(unic))
 print("Candidats:", resum.candidat.sum())
 print(resum[resum.candidat].head(10).to_string())
-print(resum.loc[["85015"]].to_string())
+if "85015" in resum.index:
+    print(resum.loc[["85015"]].to_string())
