@@ -2,14 +2,15 @@ import argparse
 import pandas as pd
 from pathlib import Path
 
-FITXER = "Online Retail.xlsx"
+DADES = Path(__file__).resolve().parents[1] / "dades"
+FITXER = DADES / "Online Retail.xlsx"
 parser = argparse.ArgumentParser(description="Prepara les vendes setmanals d'Online Retail.")
 parser.add_argument("--country", default="United Kingdom", help="mercat; usa 'all' per incloure tots els països")
 parser.add_argument("--output", type=Path, help="carpeta de sortida")
 args = parser.parse_args()
 if args.output is None and args.country not in ("United Kingdom", "all"):
     parser.error("indica --output per a aquest mercat")
-SORTIDA = args.output or Path("data_neta_all" if args.country == "all" else "data_neta_uk")
+SORTIDA = args.output or DADES / ("data_neta_all" if args.country == "all" else "data_neta_uk")
 SORTIDA.mkdir(exist_ok=True)
 
 df = pd.read_excel(FITXER, dtype={"InvoiceNo": str, "StockCode": str})

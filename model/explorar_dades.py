@@ -1,7 +1,9 @@
+from pathlib import Path
+
 import pandas as pd
 import matplotlib.pyplot as plt
 
-FITXER = "Online Retail.xlsx"
+FITXER = Path(__file__).resolve().parents[1] / "dades" / "Online Retail.xlsx"
 PRODUCTE = "85015"
 
 #%% 1. Carregar

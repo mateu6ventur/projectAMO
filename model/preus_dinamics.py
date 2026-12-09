@@ -301,7 +301,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--demo", action="store_true", help="exemple simulat")
-    source.add_argument("--weekly", type=Path, help="taula setmanal CSV (p. ex. data_neta/taula_setmanal.csv)")
+    source.add_argument("--weekly", type=Path, help="taula setmanal CSV (p. ex. dades/data_neta/taula_setmanal.csv)")
     source.add_argument("--uci", type=Path, help="fitxer original UCI ZIP o XLSX")
     parser.add_argument("--product", action="append", help="codi de producte, repetible")
     parser.add_argument("--country", help="mercat de les transaccions UCI")

@@ -130,10 +130,10 @@ class PricingTests(unittest.TestCase):
         self.assertEqual(second["comparison"]["excluded_weeks"], 1)
 
     def test_weekly_cli_with_project_data(self):
-        project = Path(__file__).resolve().parent
+        model = Path(__file__).resolve().parent
         run = subprocess.run(
-            [sys.executable, "-B", str(project / "preus_dinamics.py"),
-             "--weekly", str(project / "data_neta" / "taula_setmanal.csv"),
+            [sys.executable, "-B", str(model / "preus_dinamics.py"),
+             "--weekly", str(model.parent / "dades" / "data_neta" / "taula_setmanal.csv"),
              "--product", "85015", "--min-train-weeks", "16",
              "--min-distinct-prices", "3", "--validation-weeks", "6",
              "--competitor-price", "1.25", "--simulated-competitor"],

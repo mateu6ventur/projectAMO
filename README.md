@@ -2,6 +2,12 @@
 
 Volem decidir quin preu hauria de posar una botiga en línia a un producte cada setmana per maximitzar els ingressos esperats. TikTok Shop és un exemple d'on es podria aplicar el model.
 
+## Carpetes
+
+- `dades/` agrupa el fitxer original i les taules preparades.
+- `model/` conté els scripts de preparació i optimització, el notebook, les proves i les dependències.
+- `info/` recull l’enunciat, el lliurament de mig curs, la revisió de literatura i la gràfica de resultats.
+
 ## Dades proposades
 
 La font inicial és [Online Retail (UCI)](https://archive.ics.uci.edu/dataset/352/online%2Bretail), de Daqing Chen (2015). Conté transaccions d'una botiga britànica de comerç en línia entre el desembre de 2010 i el desembre de 2011. Les columnes que necessitem són `InvoiceNo` per identificar cancel·lacions, `StockCode` per identificar productes, `InvoiceDate` per agrupar per setmana, `UnitPrice` per observar preus en lliures i `Quantity` per comptar unitats venudes. Podem filtrar `Country` per treballar amb un sol mercat.
@@ -27,12 +33,12 @@ La revisió de literatura i l'anàlisi teòrica han de justificar la funció de 
 La mostra principal és el Regne Unit. Per reproduir-la des de l'Excel i examinar el producte `22342`:
 
 ```powershell
-python -m pip install -r requirements.txt
-python pipeline_dades.py
-python preus_dinamics.py --weekly data_neta_uk/taula_setmanal.csv --product 22342 --min-train-weeks 20 --min-distinct-prices 3 --validation-weeks 6 --competitor-price 2 --simulated-competitor --rolling-validation
+python -m pip install -r model/requirements.txt
+python model/pipeline_dades.py
+python model/preus_dinamics.py --weekly dades/data_neta_uk/taula_setmanal.csv --product 22342 --min-train-weeks 20 --min-distinct-prices 3 --validation-weeks 6 --competitor-price 2 --simulated-competitor --rolling-validation
 ```
 
-El pipeline escriu a `data_neta_uk`. Amb `--country all` escriu una mostra de tots els mercats a `data_neta_all`. Per a un altre país cal indicar també `--output carpeta`. La carpeta `data_neta` i el notebook mantenen l'anàlisi anterior de tots els mercats. El lector directe `--uci` aplica un filtratge diferent del pipeline, descrit més avall, i els seus resultats no són equivalents als de la taula preparada.
+El pipeline escriu a `dades/data_neta_uk`. Amb `--country all` escriu una mostra de tots els mercats a `dades/data_neta_all`. Per a un altre país cal indicar també `--output carpeta`. La carpeta `dades/data_neta` i el notebook mantenen l'anàlisi anterior de tots els mercats. El lector directe `--uci` aplica un filtratge diferent del pipeline, descrit més avall, i els seus resultats no són equivalents als de la taula preparada.
 
 L'opció `--rolling-validation` ajusta successivament amb totes les observacions anteriors a cada bloc de validació de la mida indicada. Informa de les dates, els preus, l'error davant la mediana i l'òptim de cada tall. Un bloc final incomplet queda fora. La selecció del `22342` és exploratòria, feta amb tota la base. El pipeline també elimina compres si hi troba cancel·lacions posteriors, de manera que la neteja pot incorporar informació posterior a cada tall. Per a una validació estricta caldria reconstruir la neteja i seleccionar els productes amb les dades disponibles en cada tall.
 
@@ -48,17 +54,17 @@ Amb la mostra UK i els paràmetres anteriors hi ha dos blocs de validació per a
 
 ## Execució del model de comerç
 
-L'entrada del Projecte 9 és `preus_dinamics.py`. Cal Python 3.10 o posterior. El lector d'UCI requereix `openpyxl`, que s'instal·la amb la primera comanda.
+L'entrada del Projecte 9 és `model/preus_dinamics.py`. Cal Python 3.10 o posterior. El lector d'UCI requereix `openpyxl`, que s'instal·la amb la primera comanda.
 
 ```powershell
-python -m pip install -r requirements.txt
-python preus_dinamics.py --demo
-python -m unittest -v
+python -m pip install -r model/requirements.txt
+python model/preus_dinamics.py --demo
+python -m unittest discover -s model -v
 ```
 
 ### Dades de vendes i de competidors
 
-- **Base preparada del projecte.** `--weekly data_neta/taula_setmanal.csv` llegeix directament les columnes `codi_producte,setmana,preu,unitats` generades per `pipeline_dades.py`. Cada fila representa una setmana amb vendes a un únic preu observat. La taula agrega els mercats i cobreix 51 setmanes completes, del 6 de desembre de 2010 al 4 de desembre de 2011.
+- **Base preparada del projecte.** `--weekly dades/data_neta/taula_setmanal.csv` llegeix directament les columnes `codi_producte,setmana,preu,unitats` generades per `pipeline_dades.py`. Cada fila representa una setmana amb vendes a un únic preu observat. La taula agrega els mercats i cobreix 51 setmanes completes, del 6 de desembre de 2010 al 4 de desembre de 2011.
 - **Taula setmanal.** `--weekly vendes.csv` llegeix un CSV UTF-8 separat per comes amb les columnes següents. Cal una fila per producte i setmana. Els codis es llegeixen com a text, la setmana és la data del dilluns, el preu és positiu i les unitats venudes són no negatives. Fes servir el punt decimal.
 
   ```csv
@@ -87,7 +93,7 @@ Per ajustar els llindars per producte, passa `--product-settings ajustos.json`. 
 ```
 
 ```powershell
-python preus_dinamics.py --weekly vendes.csv --competitor-table competidors.csv --product 001 --product 002 --product-settings ajustos.json
+python model/preus_dinamics.py --weekly vendes.csv --competitor-table competidors.csv --product 001 --product 002 --product-settings ajustos.json
 ```
 
 Cada producte té els seus coeficients `a` i `b`, ajustats per mínims quadrats, i el seu rang admissible, delimitat pels preus mínim i màxim d'entrenament. Amb un model vàlid, el preu dinàmic surt de limitar `a/(2b)` al rang viable. El preu fix és la mediana dels preus setmanals d'entrenament. Si hi ha un nombre parell de setmanes s'escull el valor central inferior. Els càlculs treballen amb preus continus.
@@ -110,7 +116,7 @@ Amb els preus d'entrenament `[4, 6, 8, 10]` i les vendes `[80, 70, 60, 50]`, s'o
 ### Ajust amb la base preparada
 
 ```powershell
-python preus_dinamics.py --weekly data_neta/taula_setmanal.csv --product 85015 --min-train-weeks 16 --min-distinct-prices 3 --validation-weeks 6 --competitor-price 2.50 --simulated-competitor
+python model/preus_dinamics.py --weekly dades/data_neta/taula_setmanal.csv --product 85015 --min-train-weeks 16 --min-distinct-prices 3 --validation-weeks 6 --competitor-price 2.50 --simulated-competitor
 ```
 
 El producte `85015` té 48 setmanes amb vendes. Després d'excloure'n 17 amb diversos preus, l'ajust fa servir 25 setmanes amb 4 preus i en reserva 6 per validar. S'obté `a = 87,22` i `b = 32,63`. L'error mitjà és de 38,17 unitats, davant les 63,83 de la predicció constant. Les sis setmanes reservades tenen un mateix preu de 0,65 £, de manera que la validació només comprova la predicció a aquest preu.
@@ -126,7 +132,7 @@ Falten 122.932 identificadors de client a les vendes netes. El filtratge de l'Ex
 ### Execució amb dades reals d'UCI
 
 ```powershell
-python preus_dinamics.py --uci online+retail.zip --country "United Kingdom" --product 21135 --min-train-weeks 8 --min-distinct-prices 3 --validation-weeks 4 --competitor-price 3 --simulated-competitor
+python model/preus_dinamics.py --uci online+retail.zip --country "United Kingdom" --product 21135 --min-train-weeks 8 --min-distinct-prices 3 --validation-weeks 4 --competitor-price 3 --simulated-competitor
 ```
 
 El producte `21135` té 42 setmanes d'entrenament amb 4 preus diferents i 4 setmanes de validació. S'han exclòs 5 setmanes amb més d'un preu. L'ajust dona `a = 32,5560` i `b = 1,2381`, amb un rang d'entrenament d'1,04 £ a 25,49 £. L'error absolut mitjà als preus històrics és de 7,23 unitats.
